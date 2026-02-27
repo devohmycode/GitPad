@@ -1,11 +1,16 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import TitleBar from '$lib/components/TitleBar.svelte';
   import Sidebar from '$lib/components/Sidebar.svelte';
   import Editor from '$lib/components/Editor.svelte';
   import StatusBar from '$lib/components/StatusBar.svelte';
+  import CommandPalette from '$lib/components/CommandPalette.svelte';
+  import { themeState, toggleTheme } from '$lib/stores/theme.svelte';
 
   let editor: Editor;
+  let sidebar: Sidebar;
+  let paletteOpen = $state(false);
 
   async function handleFileSelect(path: string, name: string) {
     try {
@@ -15,13 +20,34 @@
       console.error('Failed to open file:', e);
     }
   }
+
+  function handleOpenVault() {
+    sidebar.openVault();
+  }
+
+  onMount(() => {
+    function onKeydown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+        e.preventDefault();
+        paletteOpen = !paletteOpen;
+      }
+    }
+    window.addEventListener('keydown', onKeydown);
+    return () => window.removeEventListener('keydown', onKeydown);
+  });
 </script>
 
-<div class="app-layout">
+<div class="app-layout" data-theme={themeState.theme}>
   <TitleBar />
-  <Sidebar onFileSelect={handleFileSelect} />
+  <Sidebar bind:this={sidebar} onFileSelect={handleFileSelect} />
   <Editor bind:this={editor} />
   <StatusBar />
+  <CommandPalette
+    bind:open={paletteOpen}
+    onFileSelect={handleFileSelect}
+    onOpenVault={handleOpenVault}
+    onToggleTheme={toggleTheme}
+  />
 </div>
 
 <style>

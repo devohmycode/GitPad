@@ -5,12 +5,12 @@
 
   let { onFileSelect }: { onFileSelect: (path: string, name: string) => void } = $props();
 
-  async function openVault() {
+  export async function openVault() {
     try {
       const { open } = await import('@tauri-apps/plugin-dialog');
       const selected = await open({ directory: true, multiple: false });
       if (selected) {
-        const vaultPath = typeof selected === 'string' ? selected : selected.path;
+        const vaultPath = typeof selected === 'string' ? selected : String(selected);
         const files: FileEntry[] = await invoke('list_vault_files', { vaultPath });
         const name = vaultPath.split(/[/\\]/).pop() || vaultPath;
         vaultState.path = vaultPath;

@@ -1,5 +1,6 @@
 import { keymap } from '@codemirror/view';
 import type { EditorView } from '@codemirror/view';
+import { EditorSelection } from '@codemirror/state';
 
 function wrapSelection(view: EditorView, before: string, after: string): boolean {
   const { state } = view;
@@ -14,13 +15,13 @@ function wrapSelection(view: EditorView, before: string, after: string): boolean
       const unwrapped = selected.slice(before.length, selected.length - after.length);
       return {
         changes: { from: range.from, to: range.to, insert: unwrapped },
-        range: { anchor: range.from, head: range.from + unwrapped.length },
+        range: EditorSelection.range(range.from, range.from + unwrapped.length),
       };
     }
     const wrapped = before + selected + after;
     return {
       changes: { from: range.from, to: range.to, insert: wrapped },
-      range: { anchor: range.from + before.length, head: range.to + before.length },
+      range: EditorSelection.range(range.from + before.length, range.to + before.length),
     };
   });
 

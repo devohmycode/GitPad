@@ -4,10 +4,11 @@
   import { markdown } from '@codemirror/lang-markdown';
   import { languages } from '@codemirror/language-data';
   import { EditorState } from '@codemirror/state';
-  import { gitpadTheme, gitpadHighlighting } from '$lib/editor/theme';
+  import { themeCompartment, getThemeExtension } from '$lib/editor/theme';
   import { markdownKeymap } from '$lib/editor/keybindings';
   import { cursorTracker } from '$lib/editor/cursor-tracker';
   import { editorState } from '$lib/stores/editor.svelte';
+  import { themeState } from '$lib/stores/theme.svelte';
 
   let container: HTMLDivElement;
   let view: EditorView;
@@ -59,8 +60,7 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
       extensions: [
         basicSetup,
         markdown({ codeLanguages: languages }),
-        gitpadTheme,
-        gitpadHighlighting,
+        themeCompartment.of(getThemeExtension(themeState.theme)),
         markdownKeymap,
         cursorTracker,
         autoSave,
@@ -74,6 +74,16 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
       if (saveTimeout) clearTimeout(saveTimeout);
       view.destroy();
     };
+  });
+
+  // React to theme changes
+  $effect(() => {
+    const theme = themeState.theme;
+    if (view) {
+      view.dispatch({
+        effects: themeCompartment.reconfigure(getThemeExtension(theme)),
+      });
+    }
   });
 
   export function loadContent(content: string, filePath: string, fileName: string) {
