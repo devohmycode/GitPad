@@ -25,6 +25,10 @@
     sidebar.openVault();
   }
 
+  function handleShowGit() {
+    sidebar.showGit();
+  }
+
   onMount(() => {
     function onKeydown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
@@ -47,6 +51,7 @@
     onFileSelect={handleFileSelect}
     onOpenVault={handleOpenVault}
     onToggleTheme={toggleTheme}
+    onShowGit={handleShowGit}
   />
 </div>
 

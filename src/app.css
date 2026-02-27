@@ -14,6 +14,13 @@
   --statusbar-height: 28px;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --git-modified: #f9e2af;
+  --git-added: #a6e3a1;
+  --git-deleted: #f38ba8;
+  --git-renamed: #89b4fa;
+  --git-untracked: #a6adc8;
+  --git-conflicted: #f38ba8;
+  --git-staged: #a6e3a1;
 }
 
 *,

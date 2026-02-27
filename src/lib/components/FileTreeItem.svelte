@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { FileEntry } from '$lib/stores/vault.svelte';
   import { editorState } from '$lib/stores/editor.svelte';
+  import { getFileStatus, type GitFileStatus } from '$lib/stores/git.svelte';
   import FileTreeItem from './FileTreeItem.svelte';
 
   let {
@@ -28,6 +29,43 @@
   }
 
   const isActive = $derived(editorState.currentFile === entry.path);
+
+  const gitStatus = $derived(entry.is_dir ? null : getFileStatus(entry.path));
+
+  const statusColor = $derived.by(() => {
+    if (!gitStatus) return '';
+    const colors: Record<GitFileStatus, string> = {
+      Modified: 'var(--git-modified)',
+      Added: 'var(--git-added)',
+      Deleted: 'var(--git-deleted)',
+      Renamed: 'var(--git-renamed)',
+      Untracked: 'var(--git-untracked)',
+      Ignored: 'var(--text-muted)',
+      Conflicted: 'var(--git-conflicted)',
+      Staged: 'var(--git-staged)',
+      StagedModified: 'var(--git-staged)',
+      StagedDeleted: 'var(--git-staged)',
+      StagedRenamed: 'var(--git-staged)',
+    };
+    return colors[gitStatus] ?? '';
+  });
+
+  const statusBadge = $derived.by(() => {
+    if (!gitStatus) return '';
+    const badges: Record<string, string> = {
+      Modified: 'M',
+      Added: 'A',
+      Deleted: 'D',
+      Renamed: 'R',
+      Untracked: 'U',
+      Conflicted: '!',
+      Staged: 'S',
+      StagedModified: 'SM',
+      StagedDeleted: 'SD',
+      StagedRenamed: 'SR',
+    };
+    return badges[gitStatus] ?? '';
+  });
 </script>
 
 <div class="tree-item" class:active={isActive}>
@@ -44,7 +82,10 @@
       <span class="icon spacer"></span>
       <span class="icon file">{isMarkdown(entry.name) ? '📝' : '📄'}</span>
     {/if}
-    <span class="name" class:is-dir={entry.is_dir}>{entry.name}</span>
+    <span class="name" class:is-dir={entry.is_dir} style={statusColor ? `color: ${statusColor}` : ''}>{entry.name}</span>
+    {#if statusBadge}
+      <span class="git-badge" style="color: {statusColor}">{statusBadge}</span>
+    {/if}
   </button>
 </div>
 
@@ -105,5 +146,14 @@
 
   .name.is-dir {
     font-weight: 500;
+  }
+
+  .git-badge {
+    margin-left: auto;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: var(--font-mono);
+    flex-shrink: 0;
+    padding-right: 4px;
   }
 </style>

@@ -9,6 +9,7 @@
   import { cursorTracker } from '$lib/editor/cursor-tracker';
   import { editorState } from '$lib/stores/editor.svelte';
   import { themeState } from '$lib/stores/theme.svelte';
+  import { refreshGitStatus } from '$lib/stores/git.svelte';
 
   let container: HTMLDivElement;
   let view: EditorView;
@@ -47,6 +48,8 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
             content: update.state.doc.toString(),
           });
           editorState.dirty = false;
+          // Refresh git status after save
+          refreshGitStatus();
         } catch (e) {
           console.error('Auto-save failed:', e);
         }

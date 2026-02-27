@@ -1,3 +1,4 @@
+mod git;
 mod vault;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -14,6 +15,14 @@ pub fn run() {
             vault::create_folder,
             vault::delete_entry,
             vault::rename_entry,
+            git::git_repo_info,
+            git::git_status,
+            git::git_init,
+            git::git_stage,
+            git::git_unstage,
+            git::git_commit,
+            git::git_log,
+            git::git_diff,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

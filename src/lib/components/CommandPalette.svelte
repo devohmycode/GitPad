@@ -7,11 +7,13 @@
     onFileSelect,
     onOpenVault,
     onToggleTheme,
+    onShowGit,
   }: {
     open: boolean;
     onFileSelect: (path: string, name: string) => void;
     onOpenVault: () => void;
     onToggleTheme: () => void;
+    onShowGit: () => void;
   } = $props();
 
   let query = $state('');
@@ -60,6 +62,12 @@
       description: 'Switch between light and dark mode',
       kind: 'command',
       action: () => { close(); onToggleTheme(); },
+    },
+    {
+      label: 'Source Control',
+      description: 'Show git changes and commit',
+      kind: 'command',
+      action: () => { close(); onShowGit(); },
     },
   ];
 
