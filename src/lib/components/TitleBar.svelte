@@ -1,7 +1,17 @@
 <script lang="ts">
-  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { onMount } from 'svelte';
 
-  const appWindow = getCurrentWindow();
+  type WindowControls = { minimize: () => void; toggleMaximize: () => void; close: () => void };
+  let appWindow = $state<WindowControls | null>(null);
+
+  onMount(async () => {
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      appWindow = getCurrentWindow();
+    } catch {
+      // Not running in Tauri (e.g. browser dev mode)
+    }
+  });
 </script>
 
 <header class="titlebar" data-tauri-drag-region>
@@ -10,17 +20,17 @@
     <span>GitPad</span>
   </div>
   <div class="titlebar-controls">
-    <button class="control-btn" onclick={() => appWindow.minimize()} title="Minimize">
+    <button class="control-btn" onclick={() => appWindow?.minimize()} title="Minimize">
       <svg width="10" height="10" viewBox="0 0 10 10">
         <path fill="currentColor" d="M0 5h10v1H0z" />
       </svg>
     </button>
-    <button class="control-btn" onclick={() => appWindow.toggleMaximize()} title="Maximize">
+    <button class="control-btn" onclick={() => appWindow?.toggleMaximize()} title="Maximize">
       <svg width="10" height="10" viewBox="0 0 10 10">
         <path fill="none" stroke="currentColor" stroke-width="1" d="M0.5 0.5h9v9h-9z" />
       </svg>
     </button>
-    <button class="control-btn control-close" onclick={() => appWindow.close()} title="Close">
+    <button class="control-btn control-close" onclick={() => appWindow?.close()} title="Close">
       <svg width="10" height="10" viewBox="0 0 10 10">
         <path fill="currentColor" d="M1 0L0 1l4 4-4 4 1 1 4-4 4 4 1-1-4-4 4-4-1-1-4 4z" />
       </svg>
