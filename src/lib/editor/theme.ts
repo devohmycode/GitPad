@@ -14,8 +14,8 @@ interface Palette {
 }
 
 const dark: Palette = {
-  bg: { primary: '#1e1e2e', secondary: '#181825', surface: '#313244', hover: '#45475a' },
-  fg: { primary: '#cdd6f4', secondary: '#a6adc8', muted: '#6c7086' },
+  bg: { primary: '#000000', secondary: '#000000', surface: '#121212', hover: '#1e1e1e' },
+  fg: { primary: '#cdd6f4', secondary: '#a6adc8', muted: '#585b70' },
   accent: {
     blue: '#89b4fa', green: '#a6e3a1', red: '#f38ba8', yellow: '#f9e2af',
     mauve: '#cba6f7', peach: '#fab387', teal: '#94e2d5', pink: '#f5c2e7', sky: '#89dceb',
@@ -129,6 +129,16 @@ function buildTheme(p: Palette, isDark: boolean): Extension {
       '.cm-panels.cm-panels-top': {
         borderBottom: `1px solid ${p.bg.hover}`,
       },
+      '.cm-wikilink': {
+        color: p.accent.blue,
+        cursor: 'pointer',
+        borderBottom: `1px dashed ${p.accent.blue}50`,
+        transition: 'border-color 0.15s',
+      },
+      '.cm-wikilink:hover': {
+        borderBottomColor: p.accent.blue,
+        borderBottomStyle: 'solid',
+      },
       '.cm-panel.cm-search': {
         padding: '8px 12px',
       },
@@ -139,6 +149,32 @@ function buildTheme(p: Palette, isDark: boolean): Extension {
         borderRadius: '4px',
         padding: '4px 8px',
       },
+      // Live preview styles
+      '.cm-lp-h1': { fontSize: '1.6em', fontWeight: '700', color: p.accent.red },
+      '.cm-lp-h2': { fontSize: '1.4em', fontWeight: '700', color: p.accent.mauve },
+      '.cm-lp-h3': { fontSize: '1.2em', fontWeight: '600', color: p.accent.blue },
+      '.cm-lp-h4': { fontSize: '1.1em', fontWeight: '600', color: p.accent.teal },
+      '.cm-lp-h5': { fontWeight: '600', color: p.accent.green },
+      '.cm-lp-h6': { fontWeight: '600', color: p.accent.peach },
+      '.cm-lp-italic': { fontStyle: 'italic', color: p.accent.pink },
+      '.cm-lp-bold': { fontWeight: '700', color: p.accent.peach },
+      '.cm-lp-link': { color: p.accent.blue, textDecoration: 'underline', cursor: 'pointer' },
+      '.cm-lp-code': {
+        fontFamily: "'JetBrains Mono', monospace",
+        background: `${p.bg.surface}80`,
+        padding: '1px 4px',
+        borderRadius: '3px',
+      },
+      '.cm-lp-codeblock': { background: `${p.bg.surface}60` },
+      '.cm-lp-blockquote': {
+        borderLeft: `3px solid ${p.accent.blue}40`,
+        paddingLeft: '12px',
+        fontStyle: 'italic',
+        color: p.fg.secondary,
+      },
+      '.cm-lp-image': { maxWidth: '100%', borderRadius: '4px', margin: '4px 0' },
+      '.cm-lp-image-wrapper': { display: 'block' },
+      '.cm-lp-image-placeholder': { color: p.fg.muted, fontStyle: 'italic', fontSize: '12px' },
     },
     { dark: isDark }
   );

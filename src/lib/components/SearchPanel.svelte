@@ -5,7 +5,7 @@
   let {
     onFileSelect,
   }: {
-    onFileSelect: (path: string, name: string) => void;
+    onFileSelect: (path: string, name: string, lineNumber?: number) => void;
   } = $props();
 
   let query = $state('');
@@ -23,6 +23,9 @@
     line_content: string;
     match_start: number;
     match_end: number;
+    context_before: string;
+    context_after: string;
+    score: number;
   }
 
   interface GroupedResults {
@@ -66,8 +69,49 @@
     }, 300);
   });
 
+  let selectedIndex = $state(-1);
+  let showContext = $state(true);
+
+  // Build a flat list of all matches for keyboard navigation
+  const flatMatches = $derived(results);
+
+  // Reset selection when results change
+  $effect(() => {
+    if (results.length > 0) {
+      selectedIndex = 0;
+    } else {
+      selectedIndex = -1;
+    }
+  });
+
   function handleResultClick(match: SearchMatch) {
-    onFileSelect(match.file_path, match.file_name);
+    onFileSelect(match.file_path, match.file_name, match.line_number);
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (flatMatches.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectedIndex = Math.min(selectedIndex + 1, flatMatches.length - 1);
+      scrollToSelected();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectedIndex = Math.max(selectedIndex - 1, 0);
+      scrollToSelected();
+    } else if (e.key === 'Enter' && selectedIndex >= 0) {
+      e.preventDefault();
+      const match = flatMatches[selectedIndex];
+      if (match) handleResultClick(match);
+    }
+  }
+
+  function scrollToSelected() {
+    const el = document.querySelector('.result-line.selected');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function getMatchIndex(match: SearchMatch): number {
+    return flatMatches.indexOf(match);
   }
 
   async function handleReplaceAll() {
@@ -127,6 +171,7 @@
         bind:value={query}
         placeholder="Search in files..."
         type="text"
+        onkeydown={handleKeydown}
       />
       <button
         class="option-btn"
@@ -165,9 +210,21 @@
           <div class="result-file">{group.file_name} <span class="result-count">{group.matches.length}</span></div>
           {#each group.matches as match (match.file_path + ':' + match.line_number + ':' + match.match_start)}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-            <div class="result-line" onclick={() => handleResultClick(match)}>
+            <div
+              class="result-line"
+              class:selected={getMatchIndex(match) === selectedIndex}
+              onclick={() => handleResultClick(match)}
+            >
               <span class="line-num">{match.line_number}</span>
-              <span class="line-text">{@html highlightMatch(match.line_content, match.match_start, match.match_end)}</span>
+              <div class="line-content-wrapper">
+                {#if showContext && match.context_before}
+                  <span class="context-line">{match.context_before}</span>
+                {/if}
+                <span class="line-text">{@html highlightMatch(match.line_content, match.match_start, match.match_end)}</span>
+                {#if showContext && match.context_after}
+                  <span class="context-line">{match.context_after}</span>
+                {/if}
+              </div>
             </div>
           {/each}
         </div>
@@ -318,13 +375,37 @@
   .result-line {
     display: flex;
     gap: 8px;
-    padding: 2px 12px 2px 20px;
+    padding: 4px 12px 4px 20px;
     font-size: 12px;
     cursor: pointer;
+    border-left: 2px solid transparent;
   }
 
   .result-line:hover {
     background: var(--bg-hover);
+  }
+
+  .result-line.selected {
+    background: var(--bg-hover);
+    border-left-color: var(--accent);
+  }
+
+  .line-content-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .context-line {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.7;
   }
 
   .line-num {

@@ -1,7 +1,7 @@
 use git2::{Repository, StatusOptions, StatusShow};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct GitRepoInfo {
@@ -373,6 +373,113 @@ pub fn git_diff(vault_path: String, file_path: String) -> Result<String, String>
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct DiffContent {
+    pub old_content: String,
+    pub new_content: String,
+    pub file_name: String,
+}
+
+#[tauri::command]
+pub fn git_diff_contents(vault_path: String, file_path: String) -> Result<DiffContent, String> {
+    let repo = open_repo(&vault_path)?;
+    let workdir = repo.workdir().ok_or("Bare repository")?;
+
+    // Canonicalize both paths to handle slash differences on Windows
+    let abs_path = std::fs::canonicalize(&file_path)
+        .unwrap_or_else(|_| PathBuf::from(&file_path));
+    let workdir_canon = std::fs::canonicalize(workdir)
+        .unwrap_or_else(|_| workdir.to_path_buf());
+    let rel_path = abs_path
+        .strip_prefix(&workdir_canon)
+        .map_err(|_| "File not in repo".to_string())?;
+    let file_name = rel_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+
+    // Convert to forward slashes for git tree lookup
+    let git_rel_path = rel_path.to_string_lossy().replace('\\', "/");
+    let git_path = Path::new(&git_rel_path);
+
+    // Get old content from HEAD
+    let old_content = if let Ok(head) = repo.head() {
+        if let Ok(tree) = head.peel_to_tree() {
+            if let Ok(entry) = tree.get_path(git_path) {
+                if let Ok(blob) = repo.find_blob(entry.id()) {
+                    String::from_utf8_lossy(blob.content()).to_string()
+                } else {
+                    String::new()
+                }
+            } else {
+                String::new() // New file, not in HEAD
+            }
+        } else {
+            String::new()
+        }
+    } else {
+        String::new() // No HEAD (initial commit)
+    };
+
+    // Get new content from working directory
+    let new_content = if abs_path.exists() {
+        std::fs::read_to_string(abs_path).unwrap_or_default()
+    } else {
+        String::new() // Deleted file
+    };
+
+    Ok(DiffContent {
+        old_content,
+        new_content,
+        file_name,
+    })
+}
+
+#[tauri::command]
+pub fn git_discard_changes(vault_path: String, file_path: String) -> Result<(), String> {
+    let repo = open_repo(&vault_path)?;
+    let workdir = repo.workdir().ok_or("Bare repository")?;
+
+    let abs_path = std::fs::canonicalize(&file_path)
+        .unwrap_or_else(|_| PathBuf::from(&file_path));
+    let workdir_canon = std::fs::canonicalize(workdir)
+        .unwrap_or_else(|_| workdir.to_path_buf());
+    let rel_path = abs_path
+        .strip_prefix(&workdir_canon)
+        .map_err(|_| "File not in repo".to_string())?;
+
+    // Check if the file is untracked (not in HEAD) — just delete it
+    let git_rel = rel_path.to_string_lossy().replace('\\', "/");
+    let in_head = if let Ok(head) = repo.head() {
+        if let Ok(tree) = head.peel_to_tree() {
+            tree.get_path(Path::new(&git_rel)).is_ok()
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
+    if !in_head {
+        // Untracked file — remove it
+        if abs_path.exists() {
+            std::fs::remove_file(&abs_path)
+                .map_err(|e| format!("Failed to delete file: {}", e))?;
+        }
+        return Ok(());
+    }
+
+    // Tracked file — checkout from HEAD
+    repo.checkout_head(Some(
+        git2::build::CheckoutBuilder::default()
+            .force()
+            .path(&git_rel),
+    ))
+    .map_err(|e| format!("Failed to discard changes: {}", e))?;
+
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct BranchInfo {
     pub name: String,
     pub is_current: bool,
@@ -559,4 +666,113 @@ pub fn git_pull(vault_path: String) -> Result<String, String> {
     }
 
     Err("Cannot fast-forward. Please commit or stash your changes first.".to_string())
+}
+
+// ─── Conflict Resolution ───
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConflictHunk {
+    pub ours: String,
+    pub theirs: String,
+    pub ours_label: String,
+    pub theirs_label: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ConflictFileInfo {
+    pub file_path: String,
+    pub hunks: Vec<ConflictHunk>,
+}
+
+#[tauri::command]
+pub fn git_parse_conflicts(file_path: String) -> Result<ConflictFileInfo, String> {
+    let content = std::fs::read_to_string(&file_path)
+        .map_err(|e| format!("Failed to read file: {}", e))?;
+
+    let mut hunks = Vec::new();
+    let mut in_conflict = false;
+    let mut in_ours = true;
+    let mut ours_label = String::new();
+    let mut theirs_label = String::new();
+    let mut ours_lines: Vec<String> = Vec::new();
+    let mut theirs_lines: Vec<String> = Vec::new();
+
+    for line in content.lines() {
+        if line.starts_with("<<<<<<<") {
+            in_conflict = true;
+            in_ours = true;
+            ours_label = line.trim_start_matches('<').trim().to_string();
+            ours_lines.clear();
+            theirs_lines.clear();
+        } else if line.starts_with("=======") && in_conflict {
+            in_ours = false;
+        } else if line.starts_with(">>>>>>>") && in_conflict {
+            theirs_label = line.trim_start_matches('>').trim().to_string();
+            hunks.push(ConflictHunk {
+                ours: ours_lines.join("\n"),
+                theirs: theirs_lines.join("\n"),
+                ours_label: ours_label.clone(),
+                theirs_label: theirs_label.clone(),
+            });
+            in_conflict = false;
+        } else if in_conflict {
+            if in_ours {
+                ours_lines.push(line.to_string());
+            } else {
+                theirs_lines.push(line.to_string());
+            }
+        }
+    }
+
+    Ok(ConflictFileInfo {
+        file_path,
+        hunks,
+    })
+}
+
+#[tauri::command]
+pub fn git_resolve_conflict(
+    vault_path: String,
+    file_path: String,
+    resolved_content: String,
+    auto_stage: bool,
+) -> Result<(), String> {
+    std::fs::write(&file_path, &resolved_content)
+        .map_err(|e| format!("Failed to write resolved file: {}", e))?;
+
+    if auto_stage {
+        git_stage(vault_path, vec![file_path])?;
+    }
+
+    Ok(())
+}
+
+// ─── Auto-Sync ───
+
+#[tauri::command]
+pub fn git_sync(vault_path: String) -> Result<String, String> {
+    let repo = open_repo(&vault_path)?;
+
+    if repo.find_remote("origin").is_err() {
+        return Err("No remote 'origin' configured".to_string());
+    }
+
+    // Pull first
+    let pull_result = git_pull(vault_path.clone());
+
+    match pull_result {
+        Ok(pull_msg) => {
+            // Check if we need to push
+            let info = git_repo_info(vault_path.clone())?;
+            if info.ahead > 0 {
+                match git_push(vault_path) {
+                    Ok(push_msg) => Ok(format!("{}, {}", pull_msg, push_msg)),
+                    Err(e) => Ok(format!("{} (push failed: {})", pull_msg, e)),
+                }
+            } else {
+                Ok(pull_msg)
+            }
+        }
+        Err(e) => Err(format!("Sync failed: {}", e)),
+    }
 }

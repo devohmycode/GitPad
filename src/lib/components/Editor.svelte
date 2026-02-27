@@ -5,8 +5,11 @@
   import { languages } from '@codemirror/language-data';
   import { EditorState } from '@codemirror/state';
   import { themeCompartment, getThemeExtension } from '$lib/editor/theme';
+  import { livePreviewCompartment, livePreviewExtension } from '$lib/editor/live-preview';
   import { markdownKeymap } from '$lib/editor/keybindings';
   import { cursorTracker } from '$lib/editor/cursor-tracker';
+  import { wikilinksExtension } from '$lib/editor/wikilinks';
+  import { wikilinkCompletion } from '$lib/editor/wikilink-completion';
   import {
     editorState,
     openTab,
@@ -14,38 +17,59 @@
     markClean,
     updateTabContent,
     setViewMode,
+    closeDiff,
+    pushNav,
+    popNav,
+    canGoBack,
   } from '$lib/stores/editor.svelte';
   import { themeState } from '$lib/stores/theme.svelte';
   import { refreshGitStatus } from '$lib/stores/git.svelte';
+  import { metadataState, refreshMdFileNames, refreshVaultTags } from '$lib/stores/metadata.svelte';
+  import { vaultState } from '$lib/stores/vault.svelte';
   import TabBar from './TabBar.svelte';
   import MarkdownPreview from './MarkdownPreview.svelte';
+  import DiffView from './DiffView.svelte';
 
   let container: HTMLDivElement;
   let view: EditorView;
   let saveTimeout: ReturnType<typeof setTimeout> | null = null;
   let previewContent = $state('');
 
-  const welcomeDoc = `# Welcome to GitPad
+  const welcomeDoc = ``;
 
-Your knowledge, versioned. A Markdown editor that thinks in Git.
+  async function handleWikilinkNavigate(target: string) {
+    if (!vaultState.path) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const resolved: string | null = await invoke('resolve_wikilink', {
+        vaultPath: vaultState.path,
+        linkName: target,
+      });
+      if (resolved) {
+        // Push current location before navigating
+        if (editorState.currentFile && editorState.currentFileName) {
+          pushNav(editorState.currentFile, editorState.currentFileName, editorState.line);
+        }
+        const name = resolved.split(/[/\\]/).pop() || resolved;
+        const content: string = await invoke('read_file', { filePath: resolved });
+        loadContent(content, resolved, name);
+      }
+    } catch (e) {
+      console.error('Wikilink navigation failed:', e);
+    }
+  }
 
-## Getting Started
-
-1. Click the **folder icon** in the sidebar (or the "Open Vault" button)
-2. Select a folder containing your Markdown files
-3. Click any file in the tree to open it
-4. Start editing — files save automatically
-
-## Features
-
-- **File Explorer** — Browse your vault with a tree view
-- **Auto-save** — Changes saved 500ms after you stop typing
-- **Syntax Highlighting** — Markdown, code blocks, and more
-- **Keyboard Shortcuts** — Ctrl+B, Ctrl+I, Ctrl+E, Ctrl+Shift+S
-- **Live Preview** — Toggle with Ctrl+Shift+V
-
-> Open a vault to get started...
-`;
+  export async function goBack() {
+    const entry = popNav();
+    if (!entry) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const content: string = await invoke('read_file', { filePath: entry.path });
+      loadContent(content, entry.path, entry.name, entry.line);
+    } catch (e) {
+      console.error('Back navigation failed:', e);
+    }
+  }
 
   const autoSave = EditorView.updateListener.of((update) => {
     if (update.docChanged) {
@@ -72,17 +96,24 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
   });
 
   onMount(() => {
+    // Refresh md file names and tags for autocompletion
+    refreshMdFileNames();
+    refreshVaultTags();
+
     view = new EditorView({
       doc: welcomeDoc,
       extensions: [
         basicSetup,
         markdown({ codeLanguages: languages }),
         themeCompartment.of(getThemeExtension(themeState.theme)),
+        livePreviewCompartment.of(editorState.livePreview ? livePreviewExtension() : []),
         markdownKeymap,
         cursorTracker,
         autoSave,
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
+        wikilinksExtension(handleWikilinkNavigate),
+        wikilinkCompletion(() => metadataState.mdFileNames, () => metadataState.tags),
       ],
       parent: container,
     });
@@ -104,7 +135,17 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     }
   });
 
-  export function loadContent(content: string, filePath: string, fileName: string) {
+  // React to live preview toggle
+  $effect(() => {
+    const lp = editorState.livePreview;
+    if (view) {
+      view.dispatch({
+        effects: livePreviewCompartment.reconfigure(lp ? livePreviewExtension() : []),
+      });
+    }
+  });
+
+  export function loadContent(content: string, filePath: string, fileName: string, lineNumber?: number) {
     if (!view) return;
     // Save current tab's scroll position
     if (editorState.activeTabIndex >= 0) {
@@ -115,6 +156,24 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: content },
     });
+    // Scroll to line if specified
+    if (lineNumber && lineNumber > 0) {
+      requestAnimationFrame(() => {
+        gotoLine(lineNumber);
+      });
+    }
+  }
+
+  export function gotoLine(line: number) {
+    if (!view) return;
+    const doc = view.state.doc;
+    const lineNum = Math.min(line, doc.lines);
+    const lineInfo = doc.line(lineNum);
+    view.dispatch({
+      selection: { anchor: lineInfo.from },
+      effects: EditorView.scrollIntoView(lineInfo.from, { y: 'center' }),
+    });
+    view.focus();
   }
 
   function handleTabSwitch(index: number) {
@@ -147,6 +206,23 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     });
   }
 
+  async function handleConflictResolve(resolvedContent: string) {
+    if (!editorState.diffConflictFilePath) return;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('git_resolve_conflict', {
+        vaultPath: vaultState.path,
+        filePath: editorState.diffConflictFilePath,
+        resolvedContent,
+        autoStage: true,
+      });
+      closeDiff();
+      refreshGitStatus();
+    } catch (e) {
+      console.error('Failed to resolve conflict:', e);
+    }
+  }
+
   export function getContent(): string {
     return view?.state.doc.toString() ?? '';
   }
@@ -156,6 +232,18 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
   <div class="editor-toolbar">
     <div class="toolbar-left">
       <TabBar onTabSwitch={handleTabSwitch} onAllClosed={showWelcome} />
+    </div>
+    <div class="view-toggle">
+      <button
+        class="view-btn back-btn"
+        onclick={goBack}
+        disabled={!canGoBack()}
+        title="Go Back (Alt+Left)"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
     <div class="view-toggle">
       <button
@@ -193,7 +281,18 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
       </button>
     </div>
   </div>
-  <div class="editor-split" class:split-mode={editorState.viewMode === 'split'}>
+  {#if editorState.diffOpen}
+    <DiffView
+      oldContent={editorState.diffOld}
+      newContent={editorState.diffNew}
+      fileName={editorState.diffFileName}
+      onClose={closeDiff}
+      conflictMode={editorState.diffConflictMode}
+      conflictHunks={editorState.diffConflictHunks}
+      onResolve={handleConflictResolve}
+    />
+  {/if}
+  <div class="editor-split" class:split-mode={editorState.viewMode === 'split'} class:editor-hidden={editorState.diffOpen}>
     <div
       class="editor-pane"
       class:editor-hidden={editorState.viewMode === 'preview'}
@@ -259,6 +358,11 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     color: var(--accent);
   }
 
+  .back-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
   .editor-split {
     flex: 1;
     display: flex;
@@ -271,7 +375,7 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     user-select: text;
   }
 
-  .editor-pane.editor-hidden {
+  .editor-hidden {
     position: absolute;
     width: 0;
     height: 0;

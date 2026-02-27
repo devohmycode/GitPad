@@ -6,6 +6,19 @@ export interface Tab {
   scrollTop: number;
 }
 
+export interface NavEntry {
+  path: string;
+  name: string;
+  line: number;
+}
+
+export interface ConflictHunk {
+  ours: string;
+  theirs: string;
+  ours_label: string;
+  theirs_label: string;
+}
+
 export const editorState = $state({
   line: 1,
   col: 1,
@@ -17,6 +30,16 @@ export const editorState = $state({
   tabs: [] as Tab[],
   activeTabIndex: -1,
   viewMode: 'edit' as 'edit' | 'split' | 'preview',
+  livePreview: true,
+  sidebarCollapsed: false,
+  diffOpen: false,
+  diffOld: '',
+  diffNew: '',
+  diffFileName: '',
+  diffConflictMode: false,
+  diffConflictHunks: [] as ConflictHunk[],
+  diffConflictFilePath: '',
+  navHistory: [] as NavEntry[],
 });
 
 export function findTab(path: string): number {
@@ -99,4 +122,46 @@ export function cycleViewMode() {
 
 export function setViewMode(mode: 'edit' | 'split' | 'preview') {
   editorState.viewMode = mode;
+}
+
+export function openDiff(oldContent: string, newContent: string, fileName: string) {
+  editorState.diffOld = oldContent;
+  editorState.diffNew = newContent;
+  editorState.diffFileName = fileName;
+  editorState.diffOpen = true;
+}
+
+export function closeDiff() {
+  editorState.diffOpen = false;
+  editorState.diffConflictMode = false;
+  editorState.diffConflictHunks = [];
+  editorState.diffConflictFilePath = '';
+}
+
+export function openConflictDiff(hunks: ConflictHunk[], fileName: string, filePath: string) {
+  editorState.diffConflictMode = true;
+  editorState.diffConflictHunks = hunks;
+  editorState.diffConflictFilePath = filePath;
+  editorState.diffFileName = fileName;
+  editorState.diffOpen = true;
+}
+
+export function toggleLivePreview() {
+  editorState.livePreview = !editorState.livePreview;
+}
+
+export function pushNav(path: string, name: string, line: number) {
+  editorState.navHistory.push({ path, name, line });
+  // Cap history at 50 entries
+  if (editorState.navHistory.length > 50) {
+    editorState.navHistory.splice(0, editorState.navHistory.length - 50);
+  }
+}
+
+export function popNav(): NavEntry | undefined {
+  return editorState.navHistory.pop();
+}
+
+export function canGoBack(): boolean {
+  return editorState.navHistory.length > 0;
 }

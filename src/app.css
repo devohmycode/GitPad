@@ -1,12 +1,12 @@
 :root {
-  --bg-primary: #1e1e2e;
-  --bg-secondary: #181825;
-  --bg-surface: #313244;
-  --bg-hover: #45475a;
+  --bg-primary: #000000;
+  --bg-secondary: #000000;
+  --bg-surface: #121212;
+  --bg-hover: #1e1e1e;
   --text-primary: #cdd6f4;
   --text-secondary: #a6adc8;
-  --text-muted: #6c7086;
-  --border-color: #45475a;
+  --text-muted: #585b70;
+  --border-color: #1a1a1a;
   --accent: #89b4fa;
   --accent-hover: #74c7ec;
   --titlebar-height: 38px;

@@ -1,4 +1,5 @@
 mod git;
+mod metadata;
 mod vault;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -17,6 +18,13 @@ pub fn run() {
             vault::rename_entry,
             vault::search_in_vault,
             vault::replace_in_file,
+            vault::resolve_wikilink,
+            vault::list_vault_md_files,
+            vault::scan_vault_links,
+            vault::get_backlinks,
+            metadata::parse_file_metadata,
+            metadata::scan_vault_metadata,
+            metadata::get_vault_tags,
             git::git_repo_info,
             git::git_status,
             git::git_init,
@@ -25,11 +33,16 @@ pub fn run() {
             git::git_commit,
             git::git_log,
             git::git_diff,
+            git::git_diff_contents,
+            git::git_discard_changes,
             git::git_list_branches,
             git::git_checkout_branch,
             git::git_create_branch,
             git::git_push,
             git::git_pull,
+            git::git_parse_conflicts,
+            git::git_resolve_conflict,
+            git::git_sync,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

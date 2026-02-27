@@ -129,8 +129,16 @@
     const results: PaletteItem[] = [];
     const q = query.trim();
 
+    // Commands first (always shown, filtered by query)
+    const cmdQuery = q.startsWith('>') ? q.slice(1).trim() : q;
+    for (const cmd of commands) {
+      if (cmdQuery === '' || fuzzyMatch(cmdQuery, cmd.label)) {
+        results.push(cmd);
+      }
+    }
+
     if (q === '' || !q.startsWith('>')) {
-      // File mode: show files first, then commands
+      // Then files
       const files = flattenFiles(vaultState.files);
       for (const f of files) {
         if (q === '' || fuzzyMatch(q, f.name)) {
@@ -144,14 +152,6 @@
             action: () => { close(); onFileSelect(f.path, f.name); },
           });
         }
-      }
-    }
-
-    // Commands (always shown, filtered by query)
-    const cmdQuery = q.startsWith('>') ? q.slice(1).trim() : q;
-    for (const cmd of commands) {
-      if (cmdQuery === '' || fuzzyMatch(cmdQuery, cmd.label)) {
-        results.push(cmd);
       }
     }
 

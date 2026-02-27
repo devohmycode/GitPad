@@ -39,14 +39,14 @@ export function applyTheme(theme: Theme) {
     root.style.setProperty('--git-conflicted', '#d20f39');
     root.style.setProperty('--git-staged', '#40a02b');
   } else {
-    root.style.setProperty('--bg-primary', '#1e1e2e');
-    root.style.setProperty('--bg-secondary', '#181825');
-    root.style.setProperty('--bg-surface', '#313244');
-    root.style.setProperty('--bg-hover', '#45475a');
+    root.style.setProperty('--bg-primary', '#000000');
+    root.style.setProperty('--bg-secondary', '#000000');
+    root.style.setProperty('--bg-surface', '#121212');
+    root.style.setProperty('--bg-hover', '#1e1e1e');
     root.style.setProperty('--text-primary', '#cdd6f4');
     root.style.setProperty('--text-secondary', '#a6adc8');
-    root.style.setProperty('--text-muted', '#6c7086');
-    root.style.setProperty('--border-color', '#45475a');
+    root.style.setProperty('--text-muted', '#585b70');
+    root.style.setProperty('--border-color', '#1a1a1a');
     root.style.setProperty('--accent', '#89b4fa');
     root.style.setProperty('--accent-hover', '#74c7ec');
     root.style.setProperty('--git-modified', '#f9e2af');
