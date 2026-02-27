@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { editorState, closeTab, switchTab } from '$lib/stores/editor.svelte';
+
+  let { onTabSwitch, onAllClosed }: {
+    onTabSwitch: (index: number) => void;
+    onAllClosed?: () => void;
+  } = $props();
+
+  function handleClose(e: MouseEvent, index: number) {
+    e.stopPropagation();
+    const wasActive = index === editorState.activeTabIndex;
+    closeTab(index);
+    if (editorState.tabs.length === 0) {
+      onAllClosed?.();
+    } else if (wasActive && editorState.activeTabIndex >= 0) {
+      onTabSwitch(editorState.activeTabIndex);
+    }
+  }
+
+  function handleClick(index: number) {
+    if (index !== editorState.activeTabIndex) {
+      switchTab(index);
+      onTabSwitch(index);
+    }
+  }
+</script>
+
+{#if editorState.tabs.length > 0}
+  <div class="tabbar">
+    {#each editorState.tabs as tab, i (tab.path)}
+      <button
+        class="tab"
+        class:active={i === editorState.activeTabIndex}
+        onclick={() => handleClick(i)}
+        title={tab.path}
+      >
+        <span class="tab-name">{tab.name}{tab.dirty ? ' •' : ''}</span>
+        <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+        <span class="tab-close" onclick={(e) => handleClose(e, i)}>×</span>
+      </button>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  .tabbar {
+    display: flex;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-shrink: 0;
+    height: 32px;
+  }
+
+  .tabbar::-webkit-scrollbar {
+    height: 0;
+  }
+
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    height: 32px;
+    border: none;
+    border-right: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .tab:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .tab.active {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--bg-primary);
+    margin-bottom: -1px;
+  }
+
+  .tab-name {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tab-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: 0;
+  }
+
+  .tab:hover .tab-close {
+    opacity: 0.6;
+  }
+
+  .tab-close:hover {
+    opacity: 1 !important;
+    background: var(--bg-surface);
+  }
+</style>

@@ -15,6 +15,8 @@ pub fn run() {
             vault::create_folder,
             vault::delete_entry,
             vault::rename_entry,
+            vault::search_in_vault,
+            vault::replace_in_file,
             git::git_repo_info,
             git::git_status,
             git::git_init,

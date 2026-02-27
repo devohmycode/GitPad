@@ -4,10 +4,11 @@
   import { refreshGitStatus, refreshGitLog, gitState } from '$lib/stores/git.svelte';
   import FileTreeItem from './FileTreeItem.svelte';
   import GitPanel from './GitPanel.svelte';
+  import SearchPanel from './SearchPanel.svelte';
 
   let { onFileSelect }: { onFileSelect: (path: string, name: string) => void } = $props();
 
-  type SidebarTab = 'explorer' | 'git';
+  type SidebarTab = 'explorer' | 'git' | 'search';
   let activeTab = $state<SidebarTab>('explorer');
 
   const changedFileCount = $derived(
@@ -38,6 +39,10 @@
     activeTab = 'git';
     refreshGitStatus();
     refreshGitLog();
+  }
+
+  export function showSearch() {
+    activeTab = 'search';
   }
 
   export async function refreshFiles() {
@@ -77,14 +82,27 @@
         <span class="badge">{changedFileCount}</span>
       {/if}
     </button>
+    <button
+      class="tab-btn"
+      class:active={activeTab === 'search'}
+      onclick={() => activeTab = 'search'}
+      title="Search"
+    >
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+        <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+    </button>
   </div>
 
   <div class="sidebar-header">
     <span class="sidebar-label">
       {#if activeTab === 'explorer'}
         {vaultState.name ? vaultState.name.toUpperCase() : 'EXPLORER'}
-      {:else}
+      {:else if activeTab === 'git'}
         SOURCE CONTROL
+      {:else}
+        SEARCH
       {/if}
     </span>
     {#if activeTab === 'explorer'}
@@ -94,7 +112,7 @@
           <path d="M1.5 6h13" stroke="currentColor" stroke-width="1.2"/>
         </svg>
       </button>
-    {:else}
+    {:else if activeTab === 'git'}
       <button class="header-btn" onclick={() => { refreshGitStatus(); refreshGitLog(); }} title="Refresh">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
           <path d="M13.5 8a5.5 5.5 0 1 1-1.3-3.5" stroke="currentColor" stroke-width="1.2"/>
@@ -116,8 +134,10 @@
           <button class="open-btn" onclick={openVault}>Open Vault</button>
         </div>
       {/if}
-    {:else}
+    {:else if activeTab === 'git'}
       <GitPanel />
+    {:else}
+      <SearchPanel {onFileSelect} />
     {/if}
   </div>
 </aside>

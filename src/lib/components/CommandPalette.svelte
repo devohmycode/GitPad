@@ -1,6 +1,6 @@
 <script lang="ts">
   import { vaultState, type FileEntry } from '$lib/stores/vault.svelte';
-  import { editorState } from '$lib/stores/editor.svelte';
+  import { editorState, togglePreview } from '$lib/stores/editor.svelte';
   import { gitState, gitPush, gitPull, listBranches, checkoutBranch } from '$lib/stores/git.svelte';
 
   let {
@@ -9,12 +9,14 @@
     onOpenVault,
     onToggleTheme,
     onShowGit,
+    onShowSearch,
   }: {
     open: boolean;
     onFileSelect: (path: string, name: string) => void;
     onOpenVault: () => void;
     onToggleTheme: () => void;
     onShowGit: () => void;
+    onShowSearch: () => void;
   } = $props();
 
   let query = $state('');
@@ -65,6 +67,18 @@
       description: 'Switch between light and dark mode',
       kind: 'command',
       action: () => { close(); onToggleTheme(); },
+    },
+    {
+      label: 'Toggle Preview',
+      description: 'Show/hide markdown preview (Ctrl+Shift+V)',
+      kind: 'command',
+      action: () => { close(); togglePreview(); },
+    },
+    {
+      label: 'Search in Files',
+      description: 'Find text across vault files (Ctrl+Shift+F)',
+      kind: 'command',
+      action: () => { close(); onShowSearch(); },
     },
     {
       label: 'Source Control',

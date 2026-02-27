@@ -7,6 +7,7 @@
   import StatusBar from '$lib/components/StatusBar.svelte';
   import CommandPalette from '$lib/components/CommandPalette.svelte';
   import { themeState, toggleTheme } from '$lib/stores/theme.svelte';
+  import { editorState, closeTab, switchTab, togglePreview } from '$lib/stores/editor.svelte';
 
   let editor: Editor;
   let sidebar: Sidebar;
@@ -29,11 +30,35 @@
     sidebar.showGit();
   }
 
+  function handleTabSwitch(index: number) {
+    editor.handleTabSwitchFromPage(index);
+  }
+
   onMount(() => {
     function onKeydown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
         e.preventDefault();
         paletteOpen = !paletteOpen;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'V') {
+        e.preventDefault();
+        togglePreview();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
+        e.preventDefault();
+        sidebar.showSearch();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'w') {
+        e.preventDefault();
+        if (editorState.activeTabIndex >= 0) {
+          const wasActive = editorState.activeTabIndex;
+          closeTab(wasActive);
+          if (editorState.activeTabIndex >= 0) {
+            handleTabSwitch(editorState.activeTabIndex);
+          } else {
+            editor.showWelcome();
+          }
+        }
       }
     }
     window.addEventListener('keydown', onKeydown);
@@ -52,6 +77,7 @@
     onOpenVault={handleOpenVault}
     onToggleTheme={toggleTheme}
     onShowGit={handleShowGit}
+    onShowSearch={() => sidebar.showSearch()}
   />
 </div>
 
