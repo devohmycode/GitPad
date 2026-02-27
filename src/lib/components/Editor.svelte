@@ -3,7 +3,10 @@
   import { EditorView, basicSetup } from 'codemirror';
   import { markdown } from '@codemirror/lang-markdown';
   import { languages } from '@codemirror/language-data';
-  import { oneDark } from '@codemirror/theme-one-dark';
+  import { EditorState } from '@codemirror/state';
+  import { gitpadTheme, gitpadHighlighting } from '$lib/editor/theme';
+  import { markdownKeymap } from '$lib/editor/keybindings';
+  import { cursorTracker } from '$lib/editor/cursor-tracker';
 
   let container: HTMLDivElement;
   let view: EditorView;
@@ -23,12 +26,43 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
 - Full Markdown support with syntax highlighting
 - \`Code blocks\` with language detection
 - **Bold**, *italic*, and ~~strikethrough~~
+- Heading folding (click the arrows in the gutter)
+
+### Keyboard Shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| Ctrl+B | **Bold** |
+| Ctrl+I | *Italic* |
+| Ctrl+E | \`Code\` |
+| Ctrl+Shift+S | ~~Strikethrough~~ |
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z | Redo |
+| Ctrl+F | Find |
+| Ctrl+H | Find & Replace |
 
 \`\`\`javascript
-console.log("Hello from GitPad!");
+// Code blocks with syntax highlighting
+function greet(name) {
+  return \`Hello, \${name}!\`;
+}
 \`\`\`
 
-> Start writing your notes...
+\`\`\`python
+# Python works too
+def fibonacci(n):
+    a, b = 0, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+\`\`\`
+
+> "The best way to predict the future is to invent it."
+> — Alan Kay
+
+---
+
+Start writing your notes...
 `;
 
   onMount(() => {
@@ -37,12 +71,12 @@ console.log("Hello from GitPad!");
       extensions: [
         basicSetup,
         markdown({ codeLanguages: languages }),
-        oneDark,
-        EditorView.theme({
-          '&': { height: '100%' },
-          '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-mono)', fontSize: '14px' },
-          '.cm-gutters': { background: 'var(--bg-primary)', border: 'none' },
-        }),
+        gitpadTheme,
+        gitpadHighlighting,
+        markdownKeymap,
+        cursorTracker,
+        EditorView.lineWrapping,
+        EditorState.tabSize.of(2),
       ],
       parent: container,
     });

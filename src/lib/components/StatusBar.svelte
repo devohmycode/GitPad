@@ -1,12 +1,14 @@
 <script lang="ts">
+  import { editorState } from '$lib/stores/editor.svelte';
 </script>
 
 <footer class="statusbar">
   <div class="statusbar-left">
     <span class="status-item">No file open</span>
+    <span class="status-item separator">{editorState.lines} lines, {editorState.chars} chars</span>
   </div>
   <div class="statusbar-right">
-    <span class="status-item">Ln 1, Col 1</span>
+    <span class="status-item">Ln {editorState.line}, Col {editorState.col}</span>
     <span class="status-item">UTF-8</span>
     <span class="status-item">Markdown</span>
   </div>
@@ -35,5 +37,10 @@
 
   .status-item {
     white-space: nowrap;
+  }
+
+  .separator {
+    padding-left: 16px;
+    border-left: 1px solid var(--border-color);
   }
 </style>
