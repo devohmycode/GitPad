@@ -59,39 +59,48 @@
 <aside class="sidebar">
   <div class="sidebar-tabs">
     <button
-      class="tab-btn"
+      class="glass-btn"
       class:active={activeTab === 'explorer'}
       onclick={() => activeTab = 'explorer'}
       title="Explorer"
     >
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-        <path d="M1.5 2.5h5l1.5 1.5h6.5v9h-13z" stroke="currentColor" stroke-width="1.2" fill="none"/>
-        <path d="M1.5 6h13" stroke="currentColor" stroke-width="1.2"/>
-      </svg>
+      <span class="glass-bg" style="background: linear-gradient(hsl(223,90%,50%), hsl(208,90%,50%))"></span>
+      <span class="glass-front">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M1.5 2.5h5l1.5 1.5h6.5v9h-13z" stroke="currentColor" stroke-width="1.2" fill="none"/>
+          <path d="M1.5 6h13" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+      </span>
     </button>
     <button
-      class="tab-btn"
+      class="glass-btn"
       class:active={activeTab === 'git'}
       onclick={() => activeTab = 'git'}
       title="Source Control"
     >
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
-        <path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Z"/>
-      </svg>
+      <span class="glass-bg" style="background: linear-gradient(hsl(283,90%,50%), hsl(268,90%,50%))"></span>
+      <span class="glass-front">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Z"/>
+        </svg>
+      </span>
       {#if changedFileCount > 0}
         <span class="badge">{changedFileCount}</span>
       {/if}
     </button>
     <button
-      class="tab-btn"
+      class="glass-btn"
       class:active={activeTab === 'search'}
       onclick={() => activeTab = 'search'}
       title="Search"
     >
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-        <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/>
-        <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-      </svg>
+      <span class="glass-bg" style="background: linear-gradient(hsl(123,90%,40%), hsl(108,90%,40%))"></span>
+      <span class="glass-front">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </span>
     </button>
   </div>
 
@@ -154,36 +163,84 @@
 
   .sidebar-tabs {
     display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 8px;
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
   }
 
-  .tab-btn {
-    flex: 1;
+  .glass-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    perspective: 24em;
+    transform-style: preserve-3d;
+    -webkit-tap-highlight-color: transparent;
+    color: white;
+  }
+
+  .glass-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    display: block;
+    transition: opacity 0.3s cubic-bezier(0.83, 0, 0.17, 1),
+                transform 0.3s cubic-bezier(0.83, 0, 0.17, 1);
+    transform-origin: 100% 100%;
+    transform: rotate(0deg);
+    will-change: transform;
+    box-shadow: 0.3em -0.3em 0.5em hsla(223, 10%, 10%, 0.15);
+    opacity: 0.7;
+  }
+
+  .glass-btn:hover .glass-bg,
+  .glass-btn.active .glass-bg {
+    transform: rotate(12deg) translate3d(-2px, -2px, 2px);
+    opacity: 1;
+  }
+
+  .glass-front {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    background: hsla(0, 0%, 100%, 0.12);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    height: 36px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-    position: relative;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity 0.3s cubic-bezier(0.83, 0, 0.17, 1),
+                transform 0.3s cubic-bezier(0.83, 0, 0.17, 1);
+    transform-origin: 80% 50%;
+    will-change: transform;
+    box-shadow: 0 0 0 1px hsla(0, 0%, 100%, 0.2) inset;
   }
 
-  .tab-btn:hover {
-    color: var(--text-primary);
-    background: var(--bg-hover);
+  .glass-btn:hover .glass-front,
+  .glass-btn.active .glass-front {
+    transform: translate3d(0, 0, 1.5em);
+    background: hsla(0, 0%, 100%, 0.18);
   }
 
-  .tab-btn.active {
-    color: var(--text-primary);
-    border-bottom-color: var(--accent);
+  .glass-btn.active .glass-bg {
+    opacity: 1;
+    box-shadow: 0.3em -0.3em 0.75em hsla(223, 10%, 10%, 0.25);
   }
 
   .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
     font-size: 9px;
     font-weight: 700;
     min-width: 16px;
@@ -195,6 +252,7 @@
     color: var(--bg-primary);
     border-radius: 8px;
     padding: 0 4px;
+    z-index: 2;
   }
 
   .sidebar-header {
