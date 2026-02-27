@@ -194,11 +194,11 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     </div>
   </div>
   <div class="editor-split" class:split-mode={editorState.viewMode === 'split'}>
-    {#if editorState.viewMode !== 'preview'}
-      <div class="editor-pane" bind:this={container}></div>
-    {:else}
-      <div class="editor-pane editor-hidden" bind:this={container}></div>
-    {/if}
+    <div
+      class="editor-pane"
+      class:editor-hidden={editorState.viewMode === 'preview'}
+      bind:this={container}
+    ></div>
     {#if editorState.viewMode === 'split' || editorState.viewMode === 'preview'}
       <MarkdownPreview content={previewContent} />
     {/if}
