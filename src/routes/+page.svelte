@@ -7,7 +7,7 @@
   import StatusBar from '$lib/components/StatusBar.svelte';
   import CommandPalette from '$lib/components/CommandPalette.svelte';
   import { themeState, toggleTheme } from '$lib/stores/theme.svelte';
-  import { editorState, closeTab, switchTab, togglePreview } from '$lib/stores/editor.svelte';
+  import { editorState, closeTab, switchTab, cycleViewMode } from '$lib/stores/editor.svelte';
 
   let editor: Editor;
   let sidebar: Sidebar;
@@ -42,7 +42,7 @@
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'V') {
         e.preventDefault();
-        togglePreview();
+        cycleViewMode();
       }
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
         e.preventDefault();

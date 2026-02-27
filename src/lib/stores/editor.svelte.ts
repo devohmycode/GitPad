@@ -16,7 +16,7 @@ export const editorState = $state({
   dirty: false,
   tabs: [] as Tab[],
   activeTabIndex: -1,
-  previewOpen: false,
+  viewMode: 'edit' as 'edit' | 'split' | 'preview',
 });
 
 export function findTab(path: string): number {
@@ -87,5 +87,16 @@ export function updateTabContent(content: string) {
 }
 
 export function togglePreview() {
-  editorState.previewOpen = !editorState.previewOpen;
+  // Legacy toggle: edit <-> split
+  editorState.viewMode = editorState.viewMode === 'edit' ? 'split' : 'edit';
+}
+
+export function cycleViewMode() {
+  const modes: Array<'edit' | 'split' | 'preview'> = ['edit', 'split', 'preview'];
+  const i = modes.indexOf(editorState.viewMode);
+  editorState.viewMode = modes[(i + 1) % modes.length];
+}
+
+export function setViewMode(mode: 'edit' | 'split' | 'preview') {
+  editorState.viewMode = mode;
 }

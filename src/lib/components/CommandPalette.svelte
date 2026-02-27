@@ -1,6 +1,6 @@
 <script lang="ts">
   import { vaultState, type FileEntry } from '$lib/stores/vault.svelte';
-  import { editorState, togglePreview } from '$lib/stores/editor.svelte';
+  import { editorState, cycleViewMode } from '$lib/stores/editor.svelte';
   import { gitState, gitPush, gitPull, listBranches, checkoutBranch } from '$lib/stores/git.svelte';
 
   let {
@@ -69,10 +69,10 @@
       action: () => { close(); onToggleTheme(); },
     },
     {
-      label: 'Toggle Preview',
-      description: 'Show/hide markdown preview (Ctrl+Shift+V)',
+      label: 'Cycle View Mode',
+      description: 'Edit / Split / Preview (Ctrl+Shift+V)',
       kind: 'command',
-      action: () => { close(); togglePreview(); },
+      action: () => { close(); cycleViewMode(); },
     },
     {
       label: 'Search in Files',

@@ -46,7 +46,6 @@
   .tabbar {
     display: flex;
     background: var(--bg-secondary);
-    border-bottom: 1px solid var(--border-color);
     overflow-x: auto;
     overflow-y: hidden;
     flex-shrink: 0;

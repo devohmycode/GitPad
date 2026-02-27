@@ -13,6 +13,7 @@
     markDirty,
     markClean,
     updateTabContent,
+    setViewMode,
   } from '$lib/stores/editor.svelte';
   import { themeState } from '$lib/stores/theme.svelte';
   import { refreshGitStatus } from '$lib/stores/git.svelte';
@@ -152,10 +153,53 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
 </script>
 
 <div class="editor-area">
-  <TabBar onTabSwitch={handleTabSwitch} onAllClosed={showWelcome} />
-  <div class="editor-split" class:has-preview={editorState.previewOpen}>
-    <div class="editor-pane" bind:this={container}></div>
-    {#if editorState.previewOpen}
+  <div class="editor-toolbar">
+    <div class="toolbar-left">
+      <TabBar onTabSwitch={handleTabSwitch} onAllClosed={showWelcome} />
+    </div>
+    <div class="view-toggle">
+      <button
+        class="view-btn"
+        class:active={editorState.viewMode === 'edit'}
+        onclick={() => setViewMode('edit')}
+        title="Editor only"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <rect x="1" y="2" width="14" height="12" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M4 6h8M4 8.5h6M4 11h4" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button
+        class="view-btn"
+        class:active={editorState.viewMode === 'split'}
+        onclick={() => setViewMode('split')}
+        title="Split view"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <rect x="1" y="2" width="14" height="12" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M8 2v12" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+      </button>
+      <button
+        class="view-btn"
+        class:active={editorState.viewMode === 'preview'}
+        onclick={() => setViewMode('preview')}
+        title="Preview only"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <rect x="1" y="2" width="14" height="12" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M5 8l2 2 4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="editor-split" class:split-mode={editorState.viewMode === 'split'}>
+    {#if editorState.viewMode !== 'preview'}
+      <div class="editor-pane" bind:this={container}></div>
+    {:else}
+      <div class="editor-pane editor-hidden" bind:this={container}></div>
+    {/if}
+    {#if editorState.viewMode === 'split' || editorState.viewMode === 'preview'}
       <MarkdownPreview content={previewContent} />
     {/if}
   </div>
@@ -167,6 +211,52 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .editor-toolbar {
+    display: flex;
+    align-items: center;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
+    min-height: 32px;
+  }
+
+  .toolbar-left {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .view-toggle {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+
+  .view-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .view-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .view-btn.active {
+    background: var(--bg-surface);
+    color: var(--accent);
   }
 
   .editor-split {
@@ -181,11 +271,20 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
     user-select: text;
   }
 
-  .editor-split.has-preview .editor-pane {
+  .editor-pane.editor-hidden {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .editor-split.split-mode .editor-pane {
     flex: 1;
   }
 
-  .editor-split.has-preview :global(.preview-pane) {
+  .editor-split.split-mode :global(.preview-pane) {
     flex: 1;
   }
 </style>
