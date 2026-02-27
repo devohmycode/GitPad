@@ -136,3 +136,52 @@ export function getFileStatus(filePath: string): GitFileStatus | null {
   const normalized = filePath.replace(/\\/g, '/');
   return gitState.files[normalized] ?? null;
 }
+
+export interface BranchInfo {
+  name: string;
+  is_current: boolean;
+  is_remote: boolean;
+}
+
+export async function listBranches(): Promise<BranchInfo[]> {
+  if (!vaultState.path) return [];
+  try {
+    return await invoke('git_list_branches', { vaultPath: vaultState.path });
+  } catch (e) {
+    console.error('Failed to list branches:', e);
+    return [];
+  }
+}
+
+export async function checkoutBranch(branchName: string) {
+  if (!vaultState.path) return;
+  await invoke('git_checkout_branch', {
+    vaultPath: vaultState.path,
+    branchName,
+  });
+  await refreshGitStatus();
+  await refreshGitLog();
+}
+
+export async function createBranch(branchName: string) {
+  if (!vaultState.path) return;
+  await invoke('git_create_branch', {
+    vaultPath: vaultState.path,
+    branchName,
+  });
+}
+
+export async function gitPush(): Promise<string> {
+  if (!vaultState.path) throw new Error('No vault open');
+  const result: string = await invoke('git_push', { vaultPath: vaultState.path });
+  await refreshGitStatus();
+  return result;
+}
+
+export async function gitPull(): Promise<string> {
+  if (!vaultState.path) throw new Error('No vault open');
+  const result: string = await invoke('git_pull', { vaultPath: vaultState.path });
+  await refreshGitStatus();
+  await refreshGitLog();
+  return result;
+}

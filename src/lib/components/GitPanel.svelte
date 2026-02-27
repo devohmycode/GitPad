@@ -5,6 +5,8 @@
     gitUnstage,
     gitCommit,
     gitInit,
+    gitPush,
+    gitPull,
     refreshGitStatus,
     refreshGitLog,
     type GitFileStatus,
@@ -13,6 +15,8 @@
 
   let commitMessage = $state('');
   let committing = $state(false);
+  let pushing = $state(false);
+  let pulling = $state(false);
   let error = $state('');
 
   interface ChangeEntry {
@@ -97,6 +101,30 @@
   async function handleInit() {
     await gitInit();
   }
+
+  async function handlePush() {
+    pushing = true;
+    error = '';
+    try {
+      await gitPush();
+    } catch (e) {
+      error = String(e);
+    } finally {
+      pushing = false;
+    }
+  }
+
+  async function handlePull() {
+    pulling = true;
+    error = '';
+    try {
+      await gitPull();
+    } catch (e) {
+      error = String(e);
+    } finally {
+      pulling = false;
+    }
+  }
 </script>
 
 <div class="git-panel">
@@ -159,13 +187,33 @@
           }
         }}
       ></textarea>
-      <button
-        class="commit-btn"
-        onclick={handleCommit}
-        disabled={committing || !commitMessage.trim() || stagedChanges.length === 0}
-      >
-        {committing ? 'Committing...' : 'Commit'}
-      </button>
+      <div class="commit-actions">
+        <button
+          class="commit-btn"
+          onclick={handleCommit}
+          disabled={committing || !commitMessage.trim() || stagedChanges.length === 0}
+        >
+          {committing ? 'Committing...' : 'Commit'}
+        </button>
+        {#if gitState.info.has_remote}
+          <button
+            class="sync-btn"
+            onclick={handlePull}
+            disabled={pulling}
+            title="Pull from origin"
+          >
+            {pulling ? '...' : '↓'}
+          </button>
+          <button
+            class="sync-btn"
+            onclick={handlePush}
+            disabled={pushing}
+            title="Push to origin"
+          >
+            {pushing ? '...' : '↑'}
+          </button>
+        {/if}
+      </div>
       {#if error}
         <div class="commit-error">{error}</div>
       {/if}
@@ -353,7 +401,13 @@
     color: var(--text-muted);
   }
 
+  .commit-actions {
+    display: flex;
+    gap: 4px;
+  }
+
   .commit-btn {
+    flex: 1;
     padding: 6px 12px;
     border: none;
     border-radius: 4px;
@@ -370,6 +424,30 @@
   }
 
   .commit-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .sync-btn {
+    width: 32px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sync-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+
+  .sync-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
   }

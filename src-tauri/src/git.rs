@@ -371,3 +371,192 @@ pub fn git_diff(vault_path: String, file_path: String) -> Result<String, String>
 
     Ok(output)
 }
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BranchInfo {
+    pub name: String,
+    pub is_current: bool,
+    pub is_remote: bool,
+}
+
+#[tauri::command]
+pub fn git_list_branches(vault_path: String) -> Result<Vec<BranchInfo>, String> {
+    let repo = open_repo(&vault_path)?;
+    let mut branches = Vec::new();
+
+    let current_branch = repo
+        .head()
+        .ok()
+        .and_then(|h| h.shorthand().map(String::from));
+
+    for branch in repo
+        .branches(Some(git2::BranchType::Local))
+        .map_err(|e| format!("Failed to list branches: {}", e))?
+    {
+        let (branch, _) = branch.map_err(|e| format!("Branch error: {}", e))?;
+        if let Ok(Some(name)) = branch.name() {
+            branches.push(BranchInfo {
+                name: name.to_string(),
+                is_current: current_branch.as_deref() == Some(name),
+                is_remote: false,
+            });
+        }
+    }
+
+    Ok(branches)
+}
+
+#[tauri::command]
+pub fn git_checkout_branch(vault_path: String, branch_name: String) -> Result<(), String> {
+    let repo = open_repo(&vault_path)?;
+
+    let (object, reference) = repo
+        .revparse_ext(&branch_name)
+        .map_err(|e| format!("Branch not found: {}", e))?;
+
+    repo.checkout_tree(&object, None)
+        .map_err(|e| format!("Failed to checkout: {}", e))?;
+
+    if let Some(reference) = reference {
+        repo.set_head(reference.name().unwrap_or(&format!("refs/heads/{}", branch_name)))
+            .map_err(|e| format!("Failed to set HEAD: {}", e))?;
+    } else {
+        repo.set_head(&format!("refs/heads/{}", branch_name))
+            .map_err(|e| format!("Failed to set HEAD: {}", e))?;
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn git_create_branch(vault_path: String, branch_name: String) -> Result<(), String> {
+    let repo = open_repo(&vault_path)?;
+
+    let head = repo
+        .head()
+        .map_err(|e| format!("No HEAD: {}", e))?;
+    let commit = head
+        .peel_to_commit()
+        .map_err(|e| format!("Failed to get commit: {}", e))?;
+
+    repo.branch(&branch_name, &commit, false)
+        .map_err(|e| format!("Failed to create branch: {}", e))?;
+
+    Ok(())
+}
+
+#[tauri::command]
+pub fn git_push(vault_path: String) -> Result<String, String> {
+    let repo = open_repo(&vault_path)?;
+
+    let head = repo.head().map_err(|e| format!("No HEAD: {}", e))?;
+    let branch_name = head
+        .shorthand()
+        .ok_or("Cannot determine branch name")?
+        .to_string();
+
+    let mut remote = repo
+        .find_remote("origin")
+        .map_err(|e| format!("No remote 'origin': {}", e))?;
+
+    let refspec = format!("refs/heads/{}:refs/heads/{}", branch_name, branch_name);
+
+    let mut callbacks = git2::RemoteCallbacks::new();
+    callbacks.credentials(|_url, username_from_url, allowed_types| {
+        if allowed_types.contains(git2::CredentialType::SSH_KEY) {
+            git2::Cred::ssh_key_from_agent(username_from_url.unwrap_or("git"))
+        } else if allowed_types.contains(git2::CredentialType::USER_PASS_PLAINTEXT) {
+            // Try git credential helper
+            git2::Cred::credential_helper(
+                &repo.config().unwrap(),
+                _url,
+                username_from_url,
+            )
+        } else if allowed_types.contains(git2::CredentialType::DEFAULT) {
+            git2::Cred::default()
+        } else {
+            Err(git2::Error::from_str("No suitable credential method"))
+        }
+    });
+
+    let mut push_opts = git2::PushOptions::new();
+    push_opts.remote_callbacks(callbacks);
+
+    remote
+        .push(&[&refspec], Some(&mut push_opts))
+        .map_err(|e| format!("Push failed: {}", e))?;
+
+    Ok(format!("Pushed to origin/{}", branch_name))
+}
+
+#[tauri::command]
+pub fn git_pull(vault_path: String) -> Result<String, String> {
+    let repo = open_repo(&vault_path)?;
+
+    let head = repo.head().map_err(|e| format!("No HEAD: {}", e))?;
+    let branch_name = head
+        .shorthand()
+        .ok_or("Cannot determine branch name")?
+        .to_string();
+
+    let mut remote = repo
+        .find_remote("origin")
+        .map_err(|e| format!("No remote 'origin': {}", e))?;
+
+    let mut callbacks = git2::RemoteCallbacks::new();
+    callbacks.credentials(|_url, username_from_url, allowed_types| {
+        if allowed_types.contains(git2::CredentialType::SSH_KEY) {
+            git2::Cred::ssh_key_from_agent(username_from_url.unwrap_or("git"))
+        } else if allowed_types.contains(git2::CredentialType::USER_PASS_PLAINTEXT) {
+            git2::Cred::credential_helper(
+                &repo.config().unwrap(),
+                _url,
+                username_from_url,
+            )
+        } else if allowed_types.contains(git2::CredentialType::DEFAULT) {
+            git2::Cred::default()
+        } else {
+            Err(git2::Error::from_str("No suitable credential method"))
+        }
+    });
+
+    let mut fetch_opts = git2::FetchOptions::new();
+    fetch_opts.remote_callbacks(callbacks);
+
+    remote
+        .fetch(&[&branch_name], Some(&mut fetch_opts), None)
+        .map_err(|e| format!("Fetch failed: {}", e))?;
+
+    // Merge: fast-forward if possible
+    let fetch_head = repo
+        .find_reference("FETCH_HEAD")
+        .map_err(|e| format!("No FETCH_HEAD: {}", e))?;
+    let fetch_commit = repo
+        .reference_to_annotated_commit(&fetch_head)
+        .map_err(|e| format!("Failed to get fetch commit: {}", e))?;
+
+    let (analysis, _) = repo
+        .merge_analysis(&[&fetch_commit])
+        .map_err(|e| format!("Merge analysis failed: {}", e))?;
+
+    if analysis.is_up_to_date() {
+        return Ok("Already up to date".to_string());
+    }
+
+    if analysis.is_fast_forward() {
+        let refname = format!("refs/heads/{}", branch_name);
+        let mut reference = repo
+            .find_reference(&refname)
+            .map_err(|e| format!("Failed to find ref: {}", e))?;
+        reference
+            .set_target(fetch_commit.id(), "fast-forward pull")
+            .map_err(|e| format!("Failed to fast-forward: {}", e))?;
+        repo.set_head(&refname)
+            .map_err(|e| format!("Failed to set HEAD: {}", e))?;
+        repo.checkout_head(Some(git2::build::CheckoutBuilder::default().force()))
+            .map_err(|e| format!("Failed to checkout: {}", e))?;
+        return Ok("Fast-forwarded".to_string());
+    }
+
+    Err("Cannot fast-forward. Please commit or stash your changes first.".to_string())
+}

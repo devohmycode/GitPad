@@ -23,6 +23,11 @@ pub fn run() {
             git::git_commit,
             git::git_log,
             git::git_diff,
+            git::git_list_branches,
+            git::git_checkout_branch,
+            git::git_create_branch,
+            git::git_push,
+            git::git_pull,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

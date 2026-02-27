@@ -1,6 +1,7 @@
 <script lang="ts">
   import { vaultState, type FileEntry } from '$lib/stores/vault.svelte';
   import { editorState } from '$lib/stores/editor.svelte';
+  import { gitState, gitPush, gitPull, listBranches, checkoutBranch } from '$lib/stores/git.svelte';
 
   let {
     open = $bindable(false),
@@ -19,6 +20,8 @@
   let query = $state('');
   let selectedIndex = $state(0);
   let inputEl: HTMLInputElement;
+  let showBranches = $state(false);
+  let branchItems = $state<PaletteItem[]>([]);
 
   interface PaletteItem {
     label: string;
@@ -69,9 +72,46 @@
       kind: 'command',
       action: () => { close(); onShowGit(); },
     },
+    {
+      label: 'Git: Push',
+      description: 'Push commits to remote',
+      kind: 'command',
+      action: async () => { close(); try { await gitPush(); } catch (e) { console.error(e); } },
+    },
+    {
+      label: 'Git: Pull',
+      description: 'Pull changes from remote',
+      kind: 'command',
+      action: async () => { close(); try { await gitPull(); } catch (e) { console.error(e); } },
+    },
+    {
+      label: 'Git: Switch Branch',
+      description: 'Checkout a different branch',
+      kind: 'command',
+      action: async () => {
+        const branches = await listBranches();
+        branchItems = branches.map((b) => ({
+          label: b.name,
+          description: b.is_current ? 'current' : '',
+          kind: 'command' as const,
+          action: async () => {
+            close();
+            try { await checkoutBranch(b.name); } catch (e) { console.error(e); }
+          },
+        }));
+        query = '';
+        selectedIndex = 0;
+        showBranches = true;
+      },
+    },
   ];
 
   const items = $derived.by(() => {
+    if (showBranches) {
+      const q = query.trim();
+      return branchItems.filter((b) => q === '' || fuzzyMatch(q, b.label));
+    }
+
     const results: PaletteItem[] = [];
     const q = query.trim();
 
@@ -108,6 +148,8 @@
     if (open) {
       query = '';
       selectedIndex = 0;
+      showBranches = false;
+      branchItems = [];
       // Focus input next tick
       requestAnimationFrame(() => inputEl?.focus());
     }
@@ -166,7 +208,7 @@
         bind:this={inputEl}
         bind:value={query}
         class="palette-input"
-        placeholder="Search files or type > for commands..."
+        placeholder={showBranches ? "Select a branch..." : "Search files or type > for commands..."}
         onkeydown={handleKeydown}
       />
       <div class="palette-list">
