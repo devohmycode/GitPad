@@ -12,9 +12,13 @@
   "app": {
     "windows": [
       {
-        "title": "gitpad",
-        "width": 800,
-        "height": 600
+        "title": "GitPad",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 600,
+        "center": true,
+        "decorations": false
       }
     ],
     "security": {
