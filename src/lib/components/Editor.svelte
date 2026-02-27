@@ -7,9 +7,11 @@
   import { gitpadTheme, gitpadHighlighting } from '$lib/editor/theme';
   import { markdownKeymap } from '$lib/editor/keybindings';
   import { cursorTracker } from '$lib/editor/cursor-tracker';
+  import { editorState } from '$lib/stores/editor.svelte';
 
   let container: HTMLDivElement;
   let view: EditorView;
+  let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
   const welcomeDoc = `# Welcome to GitPad
 
@@ -17,53 +19,39 @@ Your knowledge, versioned. A Markdown editor that thinks in Git.
 
 ## Getting Started
 
-- Open a **vault** (local folder) to start editing
-- Files are saved automatically as you type
-- Sync with GitHub for version control
+1. Click the **folder icon** in the sidebar (or the "Open Vault" button)
+2. Select a folder containing your Markdown files
+3. Click any file in the tree to open it
+4. Start editing — files save automatically
 
 ## Features
 
-- Full Markdown support with syntax highlighting
-- \`Code blocks\` with language detection
-- **Bold**, *italic*, and ~~strikethrough~~
-- Heading folding (click the arrows in the gutter)
+- **File Explorer** — Browse your vault with a tree view
+- **Auto-save** — Changes saved 500ms after you stop typing
+- **Syntax Highlighting** — Markdown, code blocks, and more
+- **Keyboard Shortcuts** — Ctrl+B, Ctrl+I, Ctrl+E, Ctrl+Shift+S
 
-### Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| Ctrl+B | **Bold** |
-| Ctrl+I | *Italic* |
-| Ctrl+E | \`Code\` |
-| Ctrl+Shift+S | ~~Strikethrough~~ |
-| Ctrl+Z | Undo |
-| Ctrl+Shift+Z | Redo |
-| Ctrl+F | Find |
-| Ctrl+H | Find & Replace |
-
-\`\`\`javascript
-// Code blocks with syntax highlighting
-function greet(name) {
-  return \`Hello, \${name}!\`;
-}
-\`\`\`
-
-\`\`\`python
-# Python works too
-def fibonacci(n):
-    a, b = 0, 1
-    for _ in range(n):
-        a, b = b, a + b
-    return a
-\`\`\`
-
-> "The best way to predict the future is to invent it."
-> — Alan Kay
-
----
-
-Start writing your notes...
+> Open a vault to get started...
 `;
+
+  const autoSave = EditorView.updateListener.of((update) => {
+    if (update.docChanged && editorState.currentFile) {
+      editorState.dirty = true;
+      if (saveTimeout) clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(async () => {
+        try {
+          const { invoke } = await import('@tauri-apps/api/core');
+          await invoke('write_file', {
+            filePath: editorState.currentFile,
+            content: update.state.doc.toString(),
+          });
+          editorState.dirty = false;
+        } catch (e) {
+          console.error('Auto-save failed:', e);
+        }
+      }, 500);
+    }
+  });
 
   onMount(() => {
     view = new EditorView({
@@ -75,14 +63,28 @@ Start writing your notes...
         gitpadHighlighting,
         markdownKeymap,
         cursorTracker,
+        autoSave,
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
       ],
       parent: container,
     });
 
-    return () => view.destroy();
+    return () => {
+      if (saveTimeout) clearTimeout(saveTimeout);
+      view.destroy();
+    };
   });
+
+  export function loadContent(content: string, filePath: string, fileName: string) {
+    if (!view) return;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: content },
+    });
+    editorState.currentFile = filePath;
+    editorState.currentFileName = fileName;
+    editorState.dirty = false;
+  }
 </script>
 
 <div class="editor-pane" bind:this={container}></div>

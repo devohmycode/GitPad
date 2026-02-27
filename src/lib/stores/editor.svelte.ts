@@ -3,4 +3,7 @@ export const editorState = $state({
   col: 1,
   lines: 0,
   chars: 0,
+  currentFile: null as string | null,
+  currentFileName: null as string | null,
+  dirty: false,
 });
